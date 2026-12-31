@@ -48,6 +48,11 @@
             <artifactId>hibernate-spatial</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>io.github.cdimascio</groupId>
+            <artifactId>dotenv-java</artifactId>
+            <version>3.2.0</version>
+        </dependency>
         <!-- Database & Migrations -->
         <dependency>
             <groupId>org.postgresql</groupId>
@@ -81,6 +86,7 @@
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
         </dependency>
+
 
         <!-- OpenAPI / Swagger -->
         <dependency>
@@ -116,6 +122,11 @@
             <groupId>org.testcontainers</groupId>
             <artifactId>postgresql</artifactId>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
     </dependencies>
 

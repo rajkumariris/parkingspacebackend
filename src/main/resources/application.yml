@@ -1,10 +1,11 @@
 spring:
+
   application:
     name: parking-space-backend
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/parkingspace}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:root}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -22,7 +23,7 @@ spring:
 
 app:
   jwt:
-    secret: ${JWT_SECRET}
+    secret: ${JWT_SECRET:Y2hhbmdlLXRoaXMtaW4tcHJvZHVjdGlvbi10by1hLXNlY3VyZS0yNTYtYml0LXNlY3JldC1rZXk=}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
 springdoc:
@@ -30,3 +31,6 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+server:
+  port: ${SERVER_PORT:8081}
