@@ -1,0 +1,5 @@
+com\parkingspace\controller\ParkingSpaceControllerTest.class
+com\parkingspace\integration\ParkingSearchIntegrationTest.class
+com\parkingspace\service\impl\ParkingSearchServiceImplTest.class
+com\parkingspace\controller\ParkingSearchControllerTest.class
+com\parkingspace\service\impl\ParkingSpaceServiceImplTest.class
