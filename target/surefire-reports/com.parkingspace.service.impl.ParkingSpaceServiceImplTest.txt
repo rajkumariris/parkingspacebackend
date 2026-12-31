@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.parkingspace.service.impl.ParkingSpaceServiceImplTest
--------------------------------------------------------------------------------
-Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.337 s -- in com.parkingspace.service.impl.ParkingSpaceServiceImplTest
