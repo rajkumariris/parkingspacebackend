@@ -65,6 +65,8 @@ public class ParkingSpaceController {
                 .body(ApiResponse.ok("Parking space registered successfully", response));
     }
 
+
+
     @GetMapping("/{id}")
     @Operation(summary = "Get parking space by ID", description = "Retrieves full details of a non-deleted parking space.")
     @ApiResponses({

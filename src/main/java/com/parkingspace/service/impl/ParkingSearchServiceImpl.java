@@ -46,6 +46,8 @@ public class ParkingSearchServiceImpl implements ParkingSearchService {
 
         double radiusMeters = request.getRadiusKm().doubleValue() * METERS_PER_KM;
         Instant bookingStart = request.getStartTime().toInstant(ZoneOffset.UTC);
+
+//
         Instant bookingEnd = request.getEndTime().toInstant(ZoneOffset.UTC);
 
         Page<NearbyParkingProjection> page = parkingSpaceSearchRepository.searchNearbyAvailableSpaces(
