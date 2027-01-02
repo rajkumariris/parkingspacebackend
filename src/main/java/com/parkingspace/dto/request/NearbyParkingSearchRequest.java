@@ -2,7 +2,6 @@ package com.parkingspace.dto.request;
 
 import com.parkingspace.enums.VehicleType;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
@@ -13,17 +12,15 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.springframework.format.annotation.DateTimeFormat;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
 @Getter
 @Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Search criteria for finding nearby available parking spaces")
+@Schema(description = "Search criteria for finding nearby parking spaces (active or occupied)")
 public class NearbyParkingSearchRequest {
 
     @NotNull(message = "Latitude is required")
@@ -44,18 +41,7 @@ public class NearbyParkingSearchRequest {
     @Schema(description = "Search radius in kilometres", example = "5.0", requiredMode = Schema.RequiredMode.REQUIRED)
     private BigDecimal radiusKm;
 
-    @NotNull(message = "Start date and time is required")
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-    @Schema(description = "Parking start date and time (ISO-8601)", example = "2027-01-05T10:00:00", requiredMode = Schema.RequiredMode.REQUIRED)
-    private LocalDateTime startTime;
-
-    @NotNull(message = "End date and time is required")
-    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-    @Schema(description = "Parking end date and time (ISO-8601)", example = "2027-01-05T13:00:00", requiredMode = Schema.RequiredMode.REQUIRED)
-    private LocalDateTime endTime;
-
-    @NotNull(message = "Vehicle type is required")
-    @Schema(description = "Vehicle type", example = "CAR", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "Optional vehicle type filter (BIKE, CAR, SUV)", example = "CAR")
     private VehicleType vehicleType;
 
     @Builder.Default
@@ -65,17 +51,4 @@ public class NearbyParkingSearchRequest {
     @PositiveOrZero(message = "Maximum hourly budget cannot be negative")
     @Schema(description = "Optional maximum hourly budget", example = "100.00")
     private BigDecimal maxHourlyBudget;
-
-    @PositiveOrZero(message = "Maximum total budget cannot be negative")
-    @Schema(description = "Optional maximum total budget for the entire duration", example = "300.00")
-    private BigDecimal maxTotalBudget;
-
-    @AssertTrue(message = "Parking start time must be before end time")
-    @Schema(hidden = true)
-    public boolean isTimeRangeValid() {
-        if (startTime == null || endTime == null) {
-            return true;
-        }
-        return startTime.isBefore(endTime);
-    }
 }

@@ -119,7 +119,10 @@ public class ParkingSpaceMapper {
     private void applyAvailabilities(ParkingSpace parkingSpace, List<AvailabilityScheduleRequest> requests) {
         for (AvailabilityScheduleRequest req : requests) {
             ParkingAvailability availability = ParkingAvailability.builder()
-                    .dayOfWeek(req.getDayOfWeek())
+                    .availableDate(req.getAvailableDate())
+                    .dayOfWeek(req.getDayOfWeek() != null
+                            ? req.getDayOfWeek()
+                            : req.getAvailableDate().getDayOfWeek())
                     .startTime(req.getStartTime())
                     .endTime(req.getEndTime())
                     .available(req.isAvailable())
@@ -131,6 +134,7 @@ public class ParkingSpaceMapper {
     private AvailabilityScheduleResponse toAvailabilityResponse(ParkingAvailability availability) {
         return AvailabilityScheduleResponse.builder()
                 .id(availability.getId())
+                .availableDate(availability.getAvailableDate())
                 .dayOfWeek(availability.getDayOfWeek())
                 .startTime(availability.getStartTime())
                 .endTime(availability.getEndTime())

@@ -4,7 +4,6 @@ import com.parkingspace.dto.request.NearbyParkingSearchRequest;
 import com.parkingspace.dto.response.NearbyParkingSpaceResponse;
 import com.parkingspace.dto.response.PagedResponse;
 import com.parkingspace.entity.Booking;
-import com.parkingspace.entity.ParkingAvailability;
 import com.parkingspace.entity.ParkingSpace;
 import com.parkingspace.entity.User;
 import com.parkingspace.enums.BookingStatus;
@@ -31,10 +30,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.ZoneOffset;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -98,47 +95,41 @@ class ParkingSearchIntegrationTest {
     }
 
     @Test
-    void searchNearbyParkingSpaces_FiltersByRadiusEvBudgetAvailabilityAndBookings() {
-        // 1. Matching space in JP Nagar (~1 km away), EV enabled, total = (60 + 20) * 3 = 240 <= 300
-        ParkingSpace matching = createSpace("Matching JP Nagar EV", 12.9150, 77.5855, true,
-                BigDecimal.valueOf(60), BigDecimal.valueOf(20), Set.of(VehicleType.CAR, VehicleType.SUV));
+    void searchNearbyParkingSpaces_ReturnsActiveAndOccupiedWithinRadius() {
+        ParkingSpace available = createSpace("Available JP Nagar EV", 12.9085, 77.5855, true,
+                BigDecimal.valueOf(60), BigDecimal.valueOf(20), Set.of(VehicleType.CAR), ListingStatus.ACTIVE);
 
-        // 2. Over budget: (100 + 20) * 3 = 360 > 300
-        createSpace("Over Budget EV", 12.9100, 77.5860, true,
-                BigDecimal.valueOf(100), BigDecimal.valueOf(20), Set.of(VehicleType.CAR));
-
-        // 3. No EV charger
-        createSpace("No EV Charger", 12.9080, 77.5852, false,
-                BigDecimal.valueOf(50), BigDecimal.ZERO, Set.of(VehicleType.CAR));
-
-        // 4. Conflicting active booking
-        ParkingSpace booked = createSpace("Already Booked EV", 12.9090, 77.5855, true,
-                BigDecimal.valueOf(50), BigDecimal.valueOf(20), Set.of(VehicleType.CAR));
+        ParkingSpace occupied = createSpace("Occupied JP Nagar EV", 12.9100, 77.5860, true,
+                BigDecimal.valueOf(70), BigDecimal.valueOf(20), Set.of(VehicleType.CAR), ListingStatus.ACTIVE);
         bookingRepository.save(Booking.builder()
-                .parkingSpace(booked)
+                .parkingSpace(occupied)
                 .renter(renter)
-                .startTime(LocalDateTime.of(2027, 1, 5, 11, 0).toInstant(ZoneOffset.UTC))
-                .endTime(LocalDateTime.of(2027, 1, 5, 12, 0).toInstant(ZoneOffset.UTC))
-                .status(BookingStatus.CONFIRMED)
+                .startTime(Instant.now().minus(1, ChronoUnit.HOURS))
+                .endTime(Instant.now().plus(2, ChronoUnit.HOURS))
+                .status(BookingStatus.ACTIVE)
                 .build());
+
+        // Excluded: no EV charger
+        createSpace("No EV Charger", 12.9080, 77.5852, false,
+                BigDecimal.valueOf(50), BigDecimal.ZERO, Set.of(VehicleType.CAR), ListingStatus.ACTIVE);
 
         NearbyParkingSearchRequest request = NearbyParkingSearchRequest.builder()
                 .latitude(BigDecimal.valueOf(12.9077))
                 .longitude(BigDecimal.valueOf(77.5851))
                 .radiusKm(BigDecimal.valueOf(5.0))
-                .startTime(LocalDateTime.of(2027, 1, 5, 10, 0))
-                .endTime(LocalDateTime.of(2027, 1, 5, 13, 0))
                 .vehicleType(VehicleType.CAR)
                 .evChargingRequired(true)
-                .maxTotalBudget(BigDecimal.valueOf(300))
+                .maxHourlyBudget(BigDecimal.valueOf(100))
                 .build();
 
         PagedResponse<NearbyParkingSpaceResponse> result =
                 parkingSearchService.searchNearbyParkingSpaces(request, PageRequest.of(0, 10));
 
-        assertThat(result.getTotalElements()).isEqualTo(1);
-        assertThat(result.getContent().get(0).getId()).isEqualTo(matching.getId());
-        assertThat(result.getContent().get(0).getEstimatedTotalPrice()).isEqualByComparingTo("240.00");
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        assertThat(result.getContent().get(0).getId()).isEqualTo(available.getId());
+        assertThat(result.getContent().get(0).isOccupied()).isFalse();
+        assertThat(result.getContent().get(1).getId()).isEqualTo(occupied.getId());
+        assertThat(result.getContent().get(1).isOccupied()).isTrue();
     }
 
     private ParkingSpace createSpace(
@@ -148,7 +139,8 @@ class ParkingSearchIntegrationTest {
             boolean evAvailable,
             BigDecimal hourlyPrice,
             BigDecimal evHourlyPrice,
-            Set<VehicleType> vehicleTypes
+            Set<VehicleType> vehicleTypes,
+            ListingStatus status
     ) {
         ParkingSpace space = ParkingSpace.builder()
                 .owner(owner)
@@ -169,16 +161,9 @@ class ParkingSearchIntegrationTest {
                 .evChargingAvailable(evAvailable)
                 .evChargerType(evAvailable ? "LEVEL_2" : null)
                 .evChargingHourlyPrice(evHourlyPrice)
-                .status(ListingStatus.ACTIVE)
+                .status(status)
                 .supportedVehicleTypes(vehicleTypes)
                 .build();
-
-        space.addAvailability(ParkingAvailability.builder()
-                .dayOfWeek(DayOfWeek.TUESDAY)
-                .startTime(LocalTime.of(8, 0))
-                .endTime(LocalTime.of(20, 0))
-                .available(true)
-                .build());
 
         return parkingSpaceRepository.save(space);
     }

@@ -3,6 +3,7 @@ package com.parkingspace.controller;
 import com.parkingspace.dto.request.NearbyParkingSearchRequest;
 import com.parkingspace.dto.response.NearbyParkingSpaceResponse;
 import com.parkingspace.dto.response.PagedResponse;
+import com.parkingspace.enums.ListingStatus;
 import com.parkingspace.security.CustomUserDetailsService;
 import com.parkingspace.security.JwtService;
 import com.parkingspace.security.SecurityConfig;
@@ -51,7 +52,8 @@ class ParkingSearchControllerTest {
                 .distanceKm(BigDecimal.valueOf(1.40))
                 .hourlyPrice(BigDecimal.valueOf(60.00))
                 .evChargingHourlyPrice(BigDecimal.valueOf(20.00))
-                .estimatedTotalPrice(BigDecimal.valueOf(240.00))
+                .status(ListingStatus.ACTIVE)
+                .occupied(true)
                 .evChargingAvailable(true)
                 .evChargerType("LEVEL_2")
                 .build();
@@ -72,27 +74,23 @@ class ParkingSearchControllerTest {
                         .param("latitude", "12.9077")
                         .param("longitude", "77.5851")
                         .param("radiusKm", "5")
-                        .param("startTime", "2027-01-05T10:00:00")
-                        .param("endTime", "2027-01-05T13:00:00")
                         .param("vehicleType", "CAR")
                         .param("evChargingRequired", "true")
-                        .param("maxTotalBudget", "300"))
+                        .param("maxHourlyBudget", "100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].id").value(spaceId.toString()))
+                .andExpect(jsonPath("$.data.content[0].occupied").value(true))
                 .andExpect(jsonPath("$.data.content[0].evChargingAvailable").value(true));
     }
 
     @Test
-    void searchNearbyParkingSpaces_InvalidTimeRange_Returns400() throws Exception {
+    void searchNearbyParkingSpaces_InvalidRadius_Returns400() throws Exception {
         mockMvc.perform(get("/api/v1/parking-spaces/search")
                         .param("latitude", "12.9077")
                         .param("longitude", "77.5851")
-                        .param("radiusKm", "5")
-                        .param("startTime", "2027-01-05T14:00:00")
-                        .param("endTime", "2027-01-05T13:00:00")
-                        .param("vehicleType", "CAR"))
+                        .param("radiusKm", "-5"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
     }

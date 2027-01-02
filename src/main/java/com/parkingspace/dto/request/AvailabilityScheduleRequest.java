@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 
 @Getter
@@ -17,11 +18,13 @@ import java.time.LocalTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Weekly availability time window for a parking space")
+@Schema(description = "Availability time window for a parking space (specific date or recurring weekly)")
 public class AvailabilityScheduleRequest {
 
-    @NotNull(message = "Day of week is required")
-    @Schema(description = "Day of the week", example = "MONDAY", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "Optional specific date (YYYY-MM-DD); if omitted, applies weekly on dayOfWeek", example = "2027-01-05")
+    private LocalDate availableDate;
+
+    @Schema(description = "Day of the week (optional if availableDate is provided)", example = "TUESDAY")
     private DayOfWeek dayOfWeek;
 
     @NotNull(message = "Start time is required")
@@ -35,6 +38,21 @@ public class AvailabilityScheduleRequest {
     @Builder.Default
     @Schema(description = "Whether the slot is available for booking", example = "true")
     private boolean available = true;
+
+    @AssertTrue(message = "Either availableDate or dayOfWeek must be provided")
+    @Schema(hidden = true)
+    public boolean isDateOrDayProvided() {
+        return availableDate != null || dayOfWeek != null;
+    }
+
+    @AssertTrue(message = "dayOfWeek must match availableDate when both are provided")
+    @Schema(hidden = true)
+    public boolean isDayMatchingDate() {
+        if (availableDate != null && dayOfWeek != null) {
+            return availableDate.getDayOfWeek() == dayOfWeek;
+        }
+        return true;
+    }
 
     @AssertTrue(message = "Availability start time must be before end time")
     @Schema(hidden = true)

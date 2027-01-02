@@ -1,5 +1,6 @@
 package com.parkingspace.dto.response;
 
+import com.parkingspace.enums.ListingStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -15,7 +16,7 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Schema(description = "Nearby available parking space search result")
+@Schema(description = "Nearby parking space search result")
 public class NearbyParkingSpaceResponse {
 
     @Schema(description = "Parking space ID")
@@ -54,8 +55,11 @@ public class NearbyParkingSpaceResponse {
     @Schema(description = "Daily parking rate")
     private BigDecimal dailyPrice;
 
-    @Schema(description = "Estimated total price for the requested duration (including EV charging if requested)")
-    private BigDecimal estimatedTotalPrice;
+    @Schema(description = "Listing status (ACTIVE or INACTIVE)")
+    private ListingStatus status;
+
+    @Schema(description = "Whether the parking space currently has an active booking")
+    private boolean occupied;
 
     @Schema(description = "Whether EV charging is available")
     private boolean evChargingAvailable;

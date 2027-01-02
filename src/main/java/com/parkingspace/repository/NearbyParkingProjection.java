@@ -1,5 +1,7 @@
 package com.parkingspace.repository;
 
+import com.parkingspace.enums.ListingStatus;
+
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -29,7 +31,9 @@ public interface NearbyParkingProjection {
 
     BigDecimal getDailyPrice();
 
-    BigDecimal getEstimatedTotalPrice();
+    ListingStatus getStatus();
+
+    boolean getOccupied();
 
     boolean getEvChargingAvailable();
 

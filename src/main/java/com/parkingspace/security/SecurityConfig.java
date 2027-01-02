@@ -49,8 +49,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/api/v1/parking-spaces/*").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/parking-spaces/*").permitAll()
+                        .requestMatchers("/api/v1/parking-spaces/my-listings").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/parking-spaces/search", "/api/v1/parking-spaces/*").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

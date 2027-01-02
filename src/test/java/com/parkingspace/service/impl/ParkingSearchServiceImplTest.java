@@ -3,8 +3,8 @@ package com.parkingspace.service.impl;
 import com.parkingspace.dto.request.NearbyParkingSearchRequest;
 import com.parkingspace.dto.response.NearbyParkingSpaceResponse;
 import com.parkingspace.dto.response.PagedResponse;
+import com.parkingspace.enums.ListingStatus;
 import com.parkingspace.enums.VehicleType;
-import com.parkingspace.exception.BusinessRuleViolationException;
 import com.parkingspace.repository.NearbyParkingProjection;
 import com.parkingspace.repository.ParkingSpaceSearchRepository;
 import org.junit.jupiter.api.Test;
@@ -17,19 +17,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,72 +34,77 @@ class ParkingSearchServiceImplTest {
     private ParkingSearchServiceImpl parkingSearchService;
 
     @Test
-    void searchNearbyParkingSpaces_Success() {
-        UUID spaceId = UUID.randomUUID();
+    void searchNearbyParkingSpaces_ReturnsActiveAndOccupiedSpaces() {
+        UUID activeId = UUID.randomUUID();
+        UUID occupiedId = UUID.randomUUID();
+
         NearbyParkingSearchRequest request = NearbyParkingSearchRequest.builder()
                 .latitude(BigDecimal.valueOf(12.9077))
                 .longitude(BigDecimal.valueOf(77.5851))
                 .radiusKm(BigDecimal.valueOf(5.0))
-                .startTime(LocalDateTime.of(2027, 1, 5, 10, 0))
-                .endTime(LocalDateTime.of(2027, 1, 5, 13, 0))
                 .vehicleType(VehicleType.CAR)
                 .evChargingRequired(true)
-                .maxTotalBudget(BigDecimal.valueOf(300.00))
+                .maxHourlyBudget(BigDecimal.valueOf(100.00))
                 .build();
 
-        NearbyParkingProjection projection = mock(NearbyParkingProjection.class);
-        when(projection.getId()).thenReturn(spaceId);
-        when(projection.getTitle()).thenReturn("JP Nagar EV Spot");
-        when(projection.getDistanceKm()).thenReturn(BigDecimal.valueOf(1.25));
-        when(projection.getEstimatedTotalPrice()).thenReturn(BigDecimal.valueOf(240.00));
-        when(projection.getEvChargingAvailable()).thenReturn(true);
+        NearbyParkingProjection activeSpace = mock(NearbyParkingProjection.class);
+        when(activeSpace.getId()).thenReturn(activeId);
+        when(activeSpace.getTitle()).thenReturn("JP Nagar EV Spot");
+        when(activeSpace.getDistanceKm()).thenReturn(BigDecimal.valueOf(1.25));
+        when(activeSpace.getStatus()).thenReturn(ListingStatus.ACTIVE);
+        when(activeSpace.getOccupied()).thenReturn(false);
+        when(activeSpace.getEvChargingAvailable()).thenReturn(true);
+
+        NearbyParkingProjection occupiedSpace = mock(NearbyParkingProjection.class);
+        when(occupiedSpace.getId()).thenReturn(occupiedId);
+        when(occupiedSpace.getTitle()).thenReturn("JP Nagar Occupied Spot");
+        when(occupiedSpace.getDistanceKm()).thenReturn(BigDecimal.valueOf(2.10));
+        when(occupiedSpace.getStatus()).thenReturn(ListingStatus.ACTIVE);
+        when(occupiedSpace.getOccupied()).thenReturn(true);
+        when(occupiedSpace.getEvChargingAvailable()).thenReturn(true);
 
         Pageable pageable = PageRequest.of(0, 10);
-        when(parkingSpaceSearchRepository.searchNearbyAvailableSpaces(
-                eq(12.9077),
-                eq(77.5851),
-                eq(5000.0),
-                eq("CAR"),
-                eq("TUESDAY"),
-                eq(LocalTime.of(10, 0)),
-                eq(LocalTime.of(13, 0)),
-                any(Instant.class),
-                any(Instant.class),
-                eq(true),
-                eq(null),
-                eq(BigDecimal.valueOf(300.00)),
-                eq(BigDecimal.valueOf(3)),
-                eq(pageable)
-        )).thenReturn(new PageImpl<>(List.of(projection), pageable, 1));
+        when(parkingSpaceSearchRepository.searchNearbySpaces(
+                12.9077,
+                77.5851,
+                5000.0,
+                "CAR",
+                true,
+                BigDecimal.valueOf(100.00),
+                pageable
+        )).thenReturn(new PageImpl<>(List.of(activeSpace, occupiedSpace), pageable, 2));
 
         PagedResponse<NearbyParkingSpaceResponse> result =
                 parkingSearchService.searchNearbyParkingSpaces(request, pageable);
 
-        assertThat(result.getTotalElements()).isEqualTo(1);
-        assertThat(result.getContent()).hasSize(1);
-        assertThat(result.getContent().get(0).getId()).isEqualTo(spaceId);
-        assertThat(result.getContent().get(0).getEstimatedTotalPrice()).isEqualByComparingTo("240.00");
-        assertThat(result.getContent().get(0).isEvChargingAvailable()).isTrue();
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        assertThat(result.getContent()).hasSize(2);
+        assertThat(result.getContent().get(0).isOccupied()).isFalse();
+        assertThat(result.getContent().get(1).isOccupied()).isTrue();
     }
 
     @Test
-    void searchNearbyParkingSpaces_CrossDayWindow_ThrowsBusinessRuleViolation() {
+    void searchNearbyParkingSpaces_WithoutOptionalFilters_PassesNulls() {
         NearbyParkingSearchRequest request = NearbyParkingSearchRequest.builder()
                 .latitude(BigDecimal.valueOf(12.9077))
                 .longitude(BigDecimal.valueOf(77.5851))
-                .radiusKm(BigDecimal.valueOf(5.0))
-                .startTime(LocalDateTime.of(2027, 1, 5, 22, 0))
-                .endTime(LocalDateTime.of(2027, 1, 6, 2, 0))
-                .vehicleType(VehicleType.CAR)
+                .radiusKm(BigDecimal.valueOf(3.0))
                 .build();
 
-        assertThatThrownBy(() -> parkingSearchService.searchNearbyParkingSpaces(request, PageRequest.of(0, 10)))
-                .isInstanceOf(BusinessRuleViolationException.class)
-                .hasMessageContaining("same calendar day");
+        Pageable pageable = PageRequest.of(0, 10);
+        when(parkingSpaceSearchRepository.searchNearbySpaces(
+                12.9077,
+                77.5851,
+                3000.0,
+                null,
+                false,
+                null,
+                pageable
+        )).thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
-        verify(parkingSpaceSearchRepository, never()).searchNearbyAvailableSpaces(
-                any(Double.class), any(Double.class), any(Double.class), any(), any(),
-                any(), any(), any(), any(), any(Boolean.class), any(), any(), any(), any()
-        );
+        PagedResponse<NearbyParkingSpaceResponse> result =
+                parkingSearchService.searchNearbyParkingSpaces(request, pageable);
+
+        assertThat(result.getTotalElements()).isZero();
     }
 }

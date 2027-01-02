@@ -31,6 +31,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
@@ -109,6 +110,37 @@ class ParkingSpaceServiceImplTest {
         assertThat(response.getSupportedVehicleTypes()).containsExactlyInAnyOrder(VehicleType.CAR, VehicleType.SUV);
         assertThat(response.getAvailabilities()).hasSize(1);
         verify(parkingSpaceRepository).save(any(ParkingSpace.class));
+    }
+
+    @Test
+    void createParkingSpace_WithSpecificDatesOnSameWeekday_Success() {
+        CreateParkingSpaceRequest request = buildCreateRequest(List.of(
+                AvailabilityScheduleRequest.builder()
+                        .availableDate(LocalDate.of(2027, 1, 5))
+                        .startTime(LocalTime.of(8, 0))
+                        .endTime(LocalTime.of(18, 0))
+                        .available(true)
+                        .build(),
+                AvailabilityScheduleRequest.builder()
+                        .availableDate(LocalDate.of(2027, 1, 12))
+                        .startTime(LocalTime.of(8, 0))
+                        .endTime(LocalTime.of(18, 0))
+                        .available(true)
+                        .build()
+        ));
+
+        when(userRepository.findById(homeownerId)).thenReturn(Optional.of(homeowner));
+        when(parkingSpaceRepository.save(any(ParkingSpace.class))).thenAnswer(invocation -> {
+            ParkingSpace space = invocation.getArgument(0);
+            space.setId(UUID.randomUUID());
+            return space;
+        });
+
+        ParkingSpaceResponse response = parkingSpaceService.createParkingSpace(homeownerId, request);
+
+        assertThat(response.getAvailabilities()).hasSize(2);
+        assertThat(response.getAvailabilities().get(0).getAvailableDate()).isEqualTo(LocalDate.of(2027, 1, 5));
+        assertThat(response.getAvailabilities().get(0).getDayOfWeek()).isEqualTo(DayOfWeek.TUESDAY);
     }
 
     @Test

@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -41,8 +42,7 @@ public class ParkingSpaceServiceImpl implements ParkingSpaceService {
     private static final Set<BookingStatus> ACTIVE_BOOKING_STATUSES = Set.of(
             BookingStatus.PENDING,
             BookingStatus.CONFIRMED,
-            BookingStatus.ACTIVE
-    );
+            BookingStatus.ACTIVE);
 
     private final ParkingSpaceRepository parkingSpaceRepository;
     private final UserRepository userRepository;
@@ -79,8 +79,7 @@ public class ParkingSpaceServiceImpl implements ParkingSpaceService {
         Page<ParkingSpace> page = parkingSpaceRepository.findAllByOwnerIdAndStatusNot(
                 ownerId,
                 ListingStatus.DELETED,
-                pageable
-        );
+                pageable);
 
         List<ParkingSpaceResponse> content = page.getContent()
                 .stream()
@@ -99,7 +98,8 @@ public class ParkingSpaceServiceImpl implements ParkingSpaceService {
 
     @Override
     @Transactional
-    public ParkingSpaceResponse updateParkingSpace(UUID parkingSpaceId, UUID ownerId, UpdateParkingSpaceRequest request) {
+    public ParkingSpaceResponse updateParkingSpace(UUID parkingSpaceId, UUID ownerId,
+            UpdateParkingSpaceRequest request) {
         ParkingSpace parkingSpace = findOwnedParkingSpace(parkingSpaceId, ownerId);
         validateAvailabilitySchedules(request.getAvailabilities());
 
@@ -110,7 +110,8 @@ public class ParkingSpaceServiceImpl implements ParkingSpaceService {
 
     @Override
     @Transactional
-    public ParkingSpaceResponse updateListingStatus(UUID parkingSpaceId, UUID ownerId, UpdateListingStatusRequest request) {
+    public ParkingSpaceResponse updateListingStatus(UUID parkingSpaceId, UUID ownerId,
+            UpdateListingStatusRequest request) {
         ParkingSpace parkingSpace = findOwnedParkingSpace(parkingSpaceId, ownerId);
 
         if (request.getStatus() == ListingStatus.DELETED) {
@@ -129,8 +130,7 @@ public class ParkingSpaceServiceImpl implements ParkingSpaceService {
 
         boolean hasActiveBookings = bookingRepository.existsByParkingSpaceIdAndStatusIn(
                 parkingSpaceId,
-                ACTIVE_BOOKING_STATUSES
-        );
+                ACTIVE_BOOKING_STATUSES);
         if (hasActiveBookings) {
             throw new BusinessRuleViolationException("Cannot delete parking space with active or upcoming bookings");
         }
@@ -153,10 +153,17 @@ public class ParkingSpaceServiceImpl implements ParkingSpaceService {
     }
 
     private void validateAvailabilitySchedules(List<AvailabilityScheduleRequest> schedules) {
-        Map<DayOfWeek, List<AvailabilityScheduleRequest>> byDay = schedules.stream()
-                .collect(Collectors.groupingBy(AvailabilityScheduleRequest::getDayOfWeek));
+        Map<ScheduleKey, List<AvailabilityScheduleRequest>> grouped = schedules.stream()
+                .collect(Collectors.groupingBy(s -> new ScheduleKey(
+                        s.getAvailableDate(),
+                        s.getDayOfWeek() != null ? s.getDayOfWeek() : s.getAvailableDate().getDayOfWeek()
+                )));
 
-        for (Map.Entry<DayOfWeek, List<AvailabilityScheduleRequest>> entry : byDay.entrySet()) {
+        for (Map.Entry<ScheduleKey, List<AvailabilityScheduleRequest>> entry : grouped.entrySet()) {
+            String scopeLabel = entry.getKey().availableDate() != null
+                    ? entry.getKey().availableDate().toString()
+                    : entry.getKey().dayOfWeek().name();
+
             List<AvailabilityScheduleRequest> daySlots = entry.getValue()
                     .stream()
                     .sorted(Comparator.comparing(AvailabilityScheduleRequest::getStartTime))
@@ -166,8 +173,7 @@ public class ParkingSpaceServiceImpl implements ParkingSpaceService {
                 AvailabilityScheduleRequest current = daySlots.get(i);
                 if (!current.getStartTime().isBefore(current.getEndTime())) {
                     throw new BusinessRuleViolationException(
-                            "Availability start time must be before end time for " + entry.getKey()
-                    );
+                            "Availability start time must be before end time for " + scopeLabel);
                 }
 
                 if (i > 0) {
@@ -175,17 +181,18 @@ public class ParkingSpaceServiceImpl implements ParkingSpaceService {
                     if (current.getStartTime().equals(previous.getStartTime())
                             && current.getEndTime().equals(previous.getEndTime())) {
                         throw new DuplicateResourceException(
-                                "Duplicate availability schedule on " + entry.getKey()
-                                        + " (" + current.getStartTime() + " - " + current.getEndTime() + ")"
-                        );
+                                "Duplicate availability schedule on " + scopeLabel
+                                        + " (" + current.getStartTime() + " - " + current.getEndTime() + ")");
                     }
                     if (current.getStartTime().isBefore(previous.getEndTime())) {
                         throw new BusinessRuleViolationException(
-                                "Overlapping availability schedules on " + entry.getKey()
-                        );
+                                "Overlapping availability schedules on " + scopeLabel);
                     }
                 }
             }
         }
+    }
+
+    private record ScheduleKey(LocalDate availableDate, DayOfWeek dayOfWeek) {
     }
 }

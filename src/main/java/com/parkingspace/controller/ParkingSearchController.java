@@ -32,13 +32,12 @@ public class ParkingSearchController {
 
     @GetMapping
     @Operation(
-            summary = "Search nearby available parking spaces",
-            description = "Finds active parking spaces within the given radius matching vehicle type, availability schedule, EV charging requirement, and budget without booking conflicts."
+            summary = "Search nearby parking spaces",
+            description = "Finds nearby parking spaces (active or occupied) within the given radius, with optional filters for vehicle type, EV charging, and maximum hourly budget."
     )
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Nearby parking spaces retrieved"),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid search parameters", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422", description = "Invalid search time window", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid search parameters", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     public ResponseEntity<ApiResponse<PagedResponse<NearbyParkingSpaceResponse>>> searchNearbyParkingSpaces(
             @Valid @ParameterObject @ModelAttribute NearbyParkingSearchRequest request,

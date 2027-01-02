@@ -3,7 +3,6 @@ package com.parkingspace.service.impl;
 import com.parkingspace.dto.request.NearbyParkingSearchRequest;
 import com.parkingspace.dto.response.NearbyParkingSpaceResponse;
 import com.parkingspace.dto.response.PagedResponse;
-import com.parkingspace.exception.BusinessRuleViolationException;
 import com.parkingspace.repository.NearbyParkingProjection;
 import com.parkingspace.repository.ParkingSpaceSearchRepository;
 import com.parkingspace.service.ParkingSearchService;
@@ -13,10 +12,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 
 @Service
@@ -33,37 +28,16 @@ public class ParkingSearchServiceImpl implements ParkingSearchService {
             NearbyParkingSearchRequest request,
             Pageable pageable
     ) {
-        if (!request.getStartTime().isBefore(request.getEndTime())) {
-            throw new BusinessRuleViolationException("Parking start time must be before end time");
-        }
-        if (!request.getStartTime().toLocalDate().equals(request.getEndTime().toLocalDate())) {
-            throw new BusinessRuleViolationException("Search time window must be within the same calendar day");
-        }
-
-        long durationMinutes = Duration.between(request.getStartTime(), request.getEndTime()).toMinutes();
-        long roundedHours = Math.max(1L, (long) Math.ceil(durationMinutes / 60.0));
-        BigDecimal billedHours = BigDecimal.valueOf(roundedHours);
-
         double radiusMeters = request.getRadiusKm().doubleValue() * METERS_PER_KM;
-        Instant bookingStart = request.getStartTime().toInstant(ZoneOffset.UTC);
+        String vehicleType = request.getVehicleType() != null ? request.getVehicleType().name() : null;
 
-//
-        Instant bookingEnd = request.getEndTime().toInstant(ZoneOffset.UTC);
-
-        Page<NearbyParkingProjection> page = parkingSpaceSearchRepository.searchNearbyAvailableSpaces(
+        Page<NearbyParkingProjection> page = parkingSpaceSearchRepository.searchNearbySpaces(
                 request.getLatitude().doubleValue(),
                 request.getLongitude().doubleValue(),
                 radiusMeters,
-                request.getVehicleType().name(),
-                request.getStartTime().getDayOfWeek().name(),
-                request.getStartTime().toLocalTime(),
-                request.getEndTime().toLocalTime(),
-                bookingStart,
-                bookingEnd,
+                vehicleType,
                 request.isEvChargingRequired(),
                 request.getMaxHourlyBudget(),
-                request.getMaxTotalBudget(),
-                billedHours,
                 pageable
         );
 
@@ -96,7 +70,8 @@ public class ParkingSearchServiceImpl implements ParkingSearchService {
                 .distanceKm(projection.getDistanceKm())
                 .hourlyPrice(projection.getHourlyPrice())
                 .dailyPrice(projection.getDailyPrice())
-                .estimatedTotalPrice(projection.getEstimatedTotalPrice())
+                .status(projection.getStatus())
+                .occupied(projection.getOccupied())
                 .evChargingAvailable(projection.getEvChargingAvailable())
                 .evChargerType(projection.getEvChargerType())
                 .evChargingHourlyPrice(projection.getEvChargingHourlyPrice())
